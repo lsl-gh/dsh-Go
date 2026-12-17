@@ -286,6 +286,19 @@ DSHAPP url dsh web: http://127.0.0.1:51234/?token=launch-tok
       expect(endpoint.dshPath, '${nvm.path}/dsh');
     });
 
+    test('prefers ~/.local/bin over fnm when both are outside PATH', () async {
+      final local = Directory('${home.path}/.local/bin')..createSync(recursive: true);
+      final fnm = Directory('${home.path}/.local/share/fnm/node-versions/v22.23.2/installation/bin')
+        ..createSync(recursive: true);
+      File('${bin.path}/dsh').copySync('${local.path}/dsh');
+      File('${bin.path}/dsh').copySync('${fnm.path}/dsh');
+      Process.runSync('chmod', ['+x', '${local.path}/dsh', '${fnm.path}/dsh']);
+      // Neither is on PATH: the search order decides, and the first match wins.
+      File('${bin.path}/dsh').deleteSync();
+      final endpoint = await bootstrap(extra: {'FAKE_DSH_MODE': 'fast'}).ensureRunning();
+      expect(endpoint.dshPath, '${local.path}/dsh');
+    });
+
     test('no dsh anywhere: dshNotFound', () async {
       File('${bin.path}/dsh').deleteSync();
       await expectLater(

@@ -227,13 +227,15 @@ ours() {
 
   /// Looks for `dsh` where npm, nvm, volta, bun, pnpm and Homebrew put it,
   /// since a non-interactive SSH shell often lacks the PATH from `~/.bashrc`.
+  /// The first match wins, in the order listed: explicit install dirs before
+  /// version-manager globs, so an old nvm/fnm `dsh` cannot shadow `~/.local/bin`.
   static const _dshSearch = r'''
 if ! command -v dsh >/dev/null 2>&1; then
   F=""
   for c in "$HOME/.local/bin" "$HOME/.npm-global/bin" "$HOME/.npm/bin" "$HOME/.volta/bin" "$HOME/.bun/bin" \
            "$HOME/.local/share/pnpm" "$HOME/Library/pnpm" /usr/local/bin /opt/homebrew/bin \
            "$HOME"/.nvm/versions/node/*/bin "$HOME"/.local/share/fnm/node-versions/*/installation/bin; do
-    if [ -x "$c/dsh" ]; then F="$c"; fi
+    if [ -x "$c/dsh" ]; then F="$c"; break; fi
   done
   if [ -n "$F" ]; then PATH="$F:$PATH"; export PATH; fi
 fi
