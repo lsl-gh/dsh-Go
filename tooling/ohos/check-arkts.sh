@@ -435,6 +435,11 @@ rc=0
   --no-daemon --no-parallel --no-incremental) > "$LOG" 2>&1 || rc=$?
 
 HAP="$PROJECT/entry/build/default/outputs/default/entry-default-unsigned.hap"
+if [ "$rc" = 0 ] && [ -f "$HAP" ] && [ "$HMS_STUBS" = 1 ]; then
+  # The public-SDK compiler emits the nonofficial stubs' dotted HMS module names;
+  # devices provide the colon names the official HarmonyOS SDK emits.
+  python3 -I "$REPO/tooling/ohos/fix-hms-module-names.py" "$HAP" || rc=$?
+fi
 ABC_TEXT="$PROJECT/modules.abc.txt"
 ABC_ROOT="$PROJECT/bytecode"
 rm -f "$ABC_TEXT"

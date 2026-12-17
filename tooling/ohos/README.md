@@ -26,3 +26,4 @@ HarmonyOS 严格 ArkTS 检查、HAP 打包审计、依赖修补与全量门禁�
 
 - 仅用于公开 OpenHarmony SDK 下运行 `check-arkts.sh --hms-stubs` 静态编译调用方（覆盖 Share、Speech/TTS、PDF、Scan Kit 与 AppGallery Kit `productViewManager`）。
 - 准备脚本在私有工作副本展开声明，绝不改写原 SDK 且拒绝覆盖原 SDK 已有同名声明。编译 0 错误仅记为 `UNCOMPILED_HMS`，不代表官方 HMS SDK 编译或真机行为。定向测试：`python3 tooling/ohos/tests/prepare-hms-sdk.test.py`。
+- 公开 SDK 会把桩里的 `@hms.*` 编成点号模块名，而设备上提供的是官方 SDK 使用的 `@hms:*`（`@hms` 后是冒号）。`check-arkts.sh --hms-stubs` 在打包后调用 `fix-hms-module-names.py` 对 `ets/modules.abc` 做等长改写；否则懒加载的 Scan/PDF/Share/Speech/AppGallery Kit 在真机上会解析失败。定向测试：`python3 tooling/ohos/tests/fix-hms-module-names.test.py --helper tooling/ohos/fix-hms-module-names.py --output <dir>`。
