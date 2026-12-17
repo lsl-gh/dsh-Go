@@ -17,7 +17,7 @@
 | `openUserFile(root, relative)` | 逐层 `openat/O_NOFOLLOW` 打开可信 workspace/cache 下的普通文件并返回 FD（调用方必须在 `finally` 关闭）；禁止 Dart 自选根或授权 `DSH_HOME`。 |
 
 - **退出与驻留**：`libnode.so` 仅导出 `dsh_node_start` / `dsh_node_stop`（不导出 `node::Start`），采用 Node 公开 C++ 嵌入 API（`InitializeOncePerProcess` / `MultiIsolatePlatform` / `CommonEnvironmentSetup` / `SpinEventLoop`），使常规退出、`process.exit` 与未捕获异常返回退出码而不终止 App 进程（native `abort`/内存破坏仍会结束进程）。参数验证通过后锁定一进程一次（再次 `start` 返回 `ERR_OHOS_HOST_ALREADY_STARTED`）；重启走公开 Ability 重启 `reopenApp`。宿主与 runner 以 `-z nodelete` 链接，防止卸载正在运行的库。
-- **固定启动参数与唯一预加载**：强制 `--jitless`、`NODE_OPTIONS` 缺省或严格为空，拒绝调用方覆盖 `HOME`/`TMPDIR`/`DSH_HOME`/`DSH_AGENTS_HOME`/`NODE_*`/`UV_*`/`DSH_GO_*`/`NARB_*` 与动态加载器变量。产品唯一 `--import` 为 `runtime/ohos/preload.mjs`，按序动态等待 `net/dsh-preload.mjs` → `publication/preload.mjs`（Worker 仅执行网络步骤，不争抢主引擎账本）：
+- **固定启动参数与唯一预加载**：强制 `--jitless`、`NODE_OPTIONS` 缺省或严格为空，拒绝调用方覆盖 `HOME`/`TMPDIR`/`DSH_HOME`/`DSH_AGENTS_HOME`/`NODE_*`/`UV_*`/`DSH_GO_*`/`NARB_*` 与动态加载器变量。产品唯一 `--import` 为 `runtime/ohos/preload.mjs`，先为 small-icu 的 `libnode.so` 安装纯 JS `Intl.Segmenter` 回退（原生 `.segment()` 在 small-icu 下解引用空 ICU 断句器并 SIGSEGV，见 nodejs/node#51752），再按序动态等待 `net/dsh-preload.mjs` → `publication/preload.mjs`（Worker 仅执行网络步骤，不争抢主引擎账本）：
 
 ```text
 dsh-node --jitless --import <RUNTIME>/runtime/ohos/preload.mjs \

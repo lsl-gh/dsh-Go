@@ -29,7 +29,7 @@ fixed={
  'host/node_runner.cpp':'993b923df7999c23f3cb1d5efa9e300a37d85ad88f1b9f14e8a5ddb8caff27ae',
  'host/publication_binding.cc':'902ce0e57fc90ee8c8f801ab64cdd646ffdbfc87f185d5b2df760ddd2907091a',
  'node-version.json':'abbea973e37761623fc80fe12da17d79df3db932b66169da3fa1e45f552192c4',
- 'preload.mjs':'791a559daa988dbf2f54ae8f08a7212db63ed1fdb773f8524dd4513153ca3274',
+ 'preload.mjs':'68c7ba66b39fcaa3e7aa44cf7a096708646c1a9446bb0610e81307cfa8bdf849',
 }
 for name,identity in fixed.items():assert sha((runtime/name).read_bytes())==identity,(name,'wrong reviewed input')
 input_pins=json.loads((here/'input-pins.json').read_text())

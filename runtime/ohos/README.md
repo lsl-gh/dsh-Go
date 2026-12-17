@@ -4,7 +4,7 @@ HarmonyOS 同进程 Node 24.22.1（`--jitless`）引擎运行时组件。整体�
 
 ## 唯一启动入口
 
-宿主通过 `dsh_node_start` 启动锁定 DSH 主入口，并仅传入单一 `--import /绝对路径/runtime/ohos/preload.mjs`（拒绝非空 `NODE_OPTIONS`）。`preload.mjs` 按固定顺序完成初始化：
+宿主通过 `dsh_node_start` 启动锁定 DSH 主入口，并仅传入单一 `--import /绝对路径/runtime/ohos/preload.mjs`（拒绝非空 `NODE_OPTIONS`）。`preload.mjs` 先为 small-icu 的 `libnode.so` 安装纯 JS `Intl.Segmenter` 回退（原生 `.segment()` 在 small-icu 下解引用空 ICU 断句器并 SIGSEGV，见 nodejs/node#51752），再按固定顺序完成初始化：
 
 1. **进程边界**：在 `process.platform === 'openharmony'` 时封锁 `child_process`（抛 `ERR_OHOS_NO_SPAWN`），捕获 `DSH_GO_OHOS_LINUX_DIRECTORY`、`DSH_GO_OHOS_NATIVE_LIBRARY_DIR` 与目录授权 `files/process-authority.mjs`。
 2. **网络基础层**：等待 `net/dsh-preload.mjs` 建立基于 `node:http(s)` 的安全 dispatcher（见 [net/README.md](net/README.md)）。
@@ -16,7 +16,7 @@ HarmonyOS 同进程 Node 24.22.1（`--jitless`）引擎运行时组件。整体�
 
 | 目录 / 文件 | 职责与详细说明 |
 |---|---|
-| `preload.mjs` | 唯一产品启动预加载入口 |
+| `preload.mjs` | 唯一产品启动预加载入口（含 small-icu `Intl.Segmenter` 回退） |
 | `node/` | 鸿蒙专用 `libnode.so` 交叉构建（见 [node/BUILD.md](node/BUILD.md)）与内置 Undici 7.30.1 `FormData` 307/308 重定向重放补丁（`patch-undici.mjs`，构建时用 `Blob` 保留已选 boundary） |
 | `net/` | 无 WASM 依赖的 HTTP/HTTPS 传输与代理策略（见 [net/README.md](net/README.md)） |
 | `process/` | 虚拟 shell（just-bash）、rg（re2js）、受限 Git（isomorphic-git）、Node 脚本 Worker、命令路由与授权目录（见 [process/README.md](process/README.md)） |
