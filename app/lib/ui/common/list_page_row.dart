@@ -1,7 +1,11 @@
 // The one row anatomy of the list pages (automation, background jobs, skills,
 // the phone app list and action log).
 
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'
+    show LayerHandle, OffsetLayer, PaintingContext, PictureLayer, RenderProxySliver, SliverGeometry;
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
@@ -295,5 +299,273 @@ class ListPageCard extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// A [ListPageCard] whose rows are built lazily.
+///
+/// The card is the same card-tier glass as [ListPageCard] (same radius, shape,
+/// fill, edge and shadow) painted once behind a [SliverList] instead of a
+/// [Column], so only the rows on screen are built and laid out. A long catalog
+/// (the skills page lists hundreds of rows) no longer builds every row in the
+/// frame that opens the page.
+class SliverListPageCard extends StatelessWidget {
+  const SliverListPageCard({
+    super.key,
+    required this.itemCount,
+    required this.itemBuilder,
+    this.margin = const EdgeInsets.fromLTRB(16, 0, 16, 0),
+  });
+
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+  final EdgeInsetsGeometry margin;
+
+  @override
+  Widget build(BuildContext context) {
+    final themeStyle = DshThemeStyle.of(context);
+    final radius = themeStyle.pack == null ? AppShape.radiusLg : themeStyle.scaledBorderRadius(AppShape.lg);
+    final shape = themeStyle.pack == null
+        ? const RoundedSuperellipseBorder(borderRadius: AppShape.radiusLg)
+        : themeStyle.shapeFor(radius);
+    final finish = GlassSurface(tier: GlassTier.card, borderRadius: radius).resolveFinish(context);
+    final direction = Directionality.of(context);
+    final resolvedMargin = margin.resolve(direction);
+    final cornerRadius = radius.resolve(direction).topLeft.x;
+    return _SliverListPageCard(
+      finish: finish,
+      shape: shape,
+      margin: resolvedMargin,
+      textDirection: direction,
+      child: SliverPadding(
+        padding: EdgeInsets.fromLTRB(resolvedMargin.left, 4, resolvedMargin.right, 4),
+        sliver: SliverList.builder(
+          itemCount: itemCount,
+          itemBuilder: (context, index) {
+            final row = Material(type: MaterialType.transparency, child: itemBuilder(context, index));
+            final clipTop = index == 0;
+            final clipBottom = index == itemCount - 1;
+            if (!clipTop && !clipBottom) return row;
+            // Only the first and last rows touch the card's rounded corners;
+            // clipping them keeps InkWell ink inside the card shape like the
+            // old card's Material clip without clipping the whole sliver.
+            return ClipPath(
+              clipper: _CardRowClipper(
+                shape: shape,
+                textDirection: direction,
+                cornerRadius: cornerRadius,
+                clipTop: clipTop,
+                clipBottom: clipBottom,
+              ),
+              child: row,
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Clips one edge row to the card's rounded top or bottom corners. The card
+/// has 4 logical pixels of vertical padding, so the card's top/bottom edge is
+/// 4 pixels outside the first/last row; the far edge of the shape is pushed
+/// well past the row so only the corners that can actually overlap the row are
+/// rounded.
+class _CardRowClipper extends CustomClipper<Path> {
+  const _CardRowClipper({
+    required this.shape,
+    required this.textDirection,
+    required this.cornerRadius,
+    required this.clipTop,
+    required this.clipBottom,
+  });
+
+  final ShapeBorder shape;
+  final TextDirection textDirection;
+  final double cornerRadius;
+  final bool clipTop;
+  final bool clipBottom;
+
+  static const _verticalPadding = 4.0;
+
+  @override
+  Path getClip(Size size) {
+    final extra = cornerRadius * 2 + 8;
+    final double top;
+    final double height;
+    if (clipTop && clipBottom) {
+      top = -_verticalPadding;
+      height = size.height + _verticalPadding * 2;
+    } else if (clipTop) {
+      top = -_verticalPadding;
+      height = size.height + _verticalPadding + extra;
+    } else {
+      top = -extra;
+      height = size.height + _verticalPadding + extra;
+    }
+    return shape.getOuterPath(
+      Rect.fromLTWH(0, top, size.width, height),
+      textDirection: textDirection,
+    );
+  }
+
+  @override
+  bool shouldReclip(_CardRowClipper oldClipper) =>
+      oldClipper.shape != shape ||
+      oldClipper.textDirection != textDirection ||
+      oldClipper.cornerRadius != cornerRadius ||
+      oldClipper.clipTop != clipTop ||
+      oldClipper.clipBottom != clipBottom;
+}
+
+class _SliverListPageCard extends SingleChildRenderObjectWidget {
+  const _SliverListPageCard({
+    required this.finish,
+    required this.shape,
+    required this.margin,
+    required this.textDirection,
+    required super.child,
+  });
+
+  final GlassFinish finish;
+  final ShapeBorder shape;
+  final EdgeInsets margin;
+  final TextDirection textDirection;
+
+  @override
+  _RenderSliverListPageCard createRenderObject(BuildContext context) =>
+      _RenderSliverListPageCard(finish: finish, shape: shape, margin: margin, textDirection: textDirection);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderSliverListPageCard renderObject) {
+    renderObject
+      ..finish = finish
+      ..shape = shape
+      ..margin = margin
+      ..textDirection = textDirection;
+  }
+}
+
+/// Paints the same card as [ListPageCard] behind a lazy sliver list.
+///
+/// The child sliver is padded by the horizontal [margin] and 4 logical pixels
+/// top/bottom, so its rows scroll inside a card whose top-left in the sliver's
+/// own coordinate space is `(margin.left, -scrollOffset)`: the viewport passes
+/// the sliver's layout offset (not its scroll offset) as `offset`. The card's
+/// shadow, fill and hairline edge are recorded once per size/finish into cached
+/// layers whose offset follows the scroll position, so scrolling only moves
+/// layers instead of rebuilding the full-height card path on every frame. The
+/// first and last rows are clipped to the card's rounded corners so their
+/// InkWell ink stays inside the card shape like the old card's `Material` clip.
+class _RenderSliverListPageCard extends RenderProxySliver {
+  _RenderSliverListPageCard({
+    required GlassFinish finish,
+    required ShapeBorder shape,
+    required EdgeInsets margin,
+    required TextDirection textDirection,
+  }) : _finish = finish,
+       _shape = shape,
+       _margin = margin,
+       _textDirection = textDirection;
+
+  GlassFinish _finish;
+  set finish(GlassFinish value) {
+    if (identical(value, _finish)) return;
+    _finish = value;
+    markNeedsPaint();
+  }
+
+  ShapeBorder _shape;
+  set shape(ShapeBorder value) {
+    if (value == _shape) return;
+    _shape = value;
+    markNeedsPaint();
+  }
+
+  EdgeInsets _margin;
+  set margin(EdgeInsets value) {
+    if (value == _margin) return;
+    _margin = value;
+    markNeedsPaint();
+  }
+
+  TextDirection _textDirection;
+  set textDirection(TextDirection value) {
+    if (value == _textDirection) return;
+    _textDirection = value;
+    markNeedsPaint();
+  }
+
+  final LayerHandle<OffsetLayer> _cardLayer = LayerHandle<OffsetLayer>();
+  final LayerHandle<PictureLayer> _backgroundLayer = LayerHandle<PictureLayer>();
+  final LayerHandle<PictureLayer> _edgeLayer = LayerHandle<PictureLayer>();
+  Object? _artKey;
+
+  @override
+  bool get alwaysNeedsCompositing => true;
+
+  void _rebuildArt(Size size) {
+    final rect = Offset.zero & size;
+    final path = _shape.getOuterPath(rect, textDirection: _textDirection);
+
+    // Same stacking as [GlassSurface] / [ListPageCard]: shadow under the fill,
+    // rows on top of the fill, and the hairline + rim above the rows.
+    final backgroundRecorder = ui.PictureRecorder();
+    final backgroundCanvas = Canvas(backgroundRecorder);
+    if (_finish.shadow case final shadow?) {
+      shadow.paint(backgroundCanvas, size);
+    }
+    backgroundCanvas.drawPath(path, Paint()..color = _finish.fill);
+    final backgroundPicture = backgroundRecorder.endRecording();
+    _backgroundLayer.layer = PictureLayer(rect)..picture = backgroundPicture;
+
+    final edgeRecorder = ui.PictureRecorder();
+    final edgeCanvas = Canvas(edgeRecorder);
+    _finish.edge.paint(edgeCanvas, size);
+    final edgePicture = edgeRecorder.endRecording();
+    _edgeLayer.layer = PictureLayer(rect)..picture = edgePicture;
+  }
+
+  void _paintChild(PaintingContext context, Offset offset) => super.paint(context, offset);
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final sliver = child;
+    final SliverGeometry? geometry = sliver?.geometry;
+    if (sliver == null || geometry == null || !geometry.visible || geometry.scrollExtent <= 0) return;
+    final width = constraints.crossAxisExtent - _margin.horizontal;
+    if (width <= 0) {
+      _paintChild(context, offset);
+      return;
+    }
+    final size = Size(width, geometry.scrollExtent);
+    final key = (_finish, _shape, _margin, _textDirection, size);
+    if (key != _artKey) {
+      _artKey = key;
+      _rebuildArt(size);
+    }
+    final bounds = Offset.zero & size;
+    final cardOrigin = offset + Offset(_margin.left, -constraints.scrollOffset);
+    final background = _backgroundLayer.layer!;
+    final edge = _edgeLayer.layer!;
+    final cardLayer = _cardLayer.layer ??= OffsetLayer();
+    cardLayer.offset = cardOrigin;
+
+    // The whole card (background, rows and edge) lives in one offset layer at
+    // the card's viewport position, so the rows are painted in card local
+    // coordinates that stay constant while scrolling.
+    context.pushLayer(cardLayer, (cardContext, _) {
+      cardContext.addLayer(background);
+      _paintChild(cardContext, Offset(-_margin.left, constraints.scrollOffset));
+      cardContext.addLayer(edge);
+    }, Offset.zero, childPaintBounds: bounds);
+  }
+
+  @override
+  void dispose() {
+    _cardLayer.layer = null;
+    _backgroundLayer.layer = null;
+    _edgeLayer.layer = null;
+    super.dispose();
   }
 }

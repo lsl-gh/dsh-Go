@@ -32,33 +32,35 @@ class SkillsPage extends ConsumerWidget {
     final connected = ref.watch(activeConnectionProvider).value != null;
     final skills = ref.watch(skillsProvider(sessionId));
     final list = skills.value;
-    return AppPage.list(
+    return AppPage(
       title: l10n.featuresSkills,
       subtitle: Text(l10n.featuresSkillsCallHint),
-      children: [
+      slivers: [
         if (!connected)
-          const FeatureOffline()
+          const SliverToBoxAdapter(child: FeatureOffline())
         else if (list == null && skills.hasError)
-          FeatureMessage.error(
-            title: l10n.featuresSkillsReadFailed,
-            error: skills.error!,
-            onRetry: () => ref.invalidate(skillsProvider(sessionId)),
+          SliverToBoxAdapter(
+            child: FeatureMessage.error(
+              title: l10n.featuresSkillsReadFailed,
+              error: skills.error!,
+              onRetry: () => ref.invalidate(skillsProvider(sessionId)),
+            ),
           )
         else if (list == null)
-          const FeatureLoading()
+          const SliverToBoxAdapter(child: FeatureLoading())
         else if (list.isEmpty)
-          FeatureMessage(icon: AppIcons.skill, title: l10n.featuresSkillsEmpty, body: l10n.featuresSkillsEmptyHint)
+          SliverToBoxAdapter(
+            child: FeatureMessage(icon: AppIcons.skill, title: l10n.featuresSkillsEmpty, body: l10n.featuresSkillsEmptyHint),
+          )
         else ...[
-          ListPageCard(
-            children: [
-              for (final (i, skill) in list.indexed)
-                FadeSlideIn(
-                  index: i,
-                  child: _SkillRow(skill: skill, onTap: () => _show(context, skill)),
-                ),
-            ],
+          SliverListPageCard(
+            itemCount: list.length,
+            itemBuilder: (context, i) => FadeSlideIn(
+              index: i,
+              child: _SkillRow(skill: list[i], onTap: () => _show(context, list[i])),
+            ),
           ),
-          FeatureNote(l10n.featuresSkillsSourceHint),
+          SliverToBoxAdapter(child: FeatureNote(l10n.featuresSkillsSourceHint)),
         ],
       ],
     );
