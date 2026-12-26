@@ -187,29 +187,38 @@ class GlassSurface extends StatelessWidget {
       );
     }
 
-    content = CustomPaint(
-      foregroundPainter: finish.edge,
-      child: DecoratedBox(
-        decoration: ShapeDecoration(shape: shape, color: finish.fill),
-        child: content,
-      ),
+    // The glass (backdrop blur + fill) is a sibling behind the content rather
+    // than an ancestor: a child that repaints (a scroll, an animation inside the
+    // surface) then no longer re-runs the backdrop blur every frame. The clip
+    // and the edge still wrap the whole surface, so the result is unchanged.
+    Widget glass = DecoratedBox(
+      decoration: ShapeDecoration(shape: shape, color: finish.fill),
+      child: const SizedBox.expand(),
     );
-
     if (config != null) {
       final sampling = settled != 0;
-      content = grouped
-          ? BackdropFilter.grouped(filterConfig: config, enabled: sampling, child: content)
-          : BackdropFilter(filterConfig: config, enabled: sampling, child: content);
-      content = _clip(content, shape);
+      glass = grouped
+          ? BackdropFilter.grouped(filterConfig: config, enabled: sampling, child: glass)
+          : BackdropFilter(filterConfig: config, enabled: sampling, child: glass);
     }
+    Widget shell = Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        Positioned.fill(child: glass),
+        content,
+      ],
+    );
+    shell = CustomPaint(foregroundPainter: finish.edge, child: shell);
+    if (config != null) shell = _clip(shell, shape);
 
     if (finish.shadow case final painter?) {
-      content = CustomPaint(painter: painter, child: content);
+      shell = CustomPaint(painter: painter, child: shell);
     }
     if (tappable && !useBlur) {
-      content = Pressable(behavior: HitTestBehavior.translucent, child: content);
+      shell = Pressable(behavior: HitTestBehavior.translucent, child: shell);
     }
-    return content;
+    return shell;
   }
 
   Widget _clip(Widget child, ShapeBorder shape) {
