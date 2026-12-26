@@ -2,6 +2,7 @@
 // Flutter's CupertinoPageTransition; the back gesture reuses the framework's
 // public PredictiveBackRoute hooks on TransitionRoute.
 
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -375,7 +376,7 @@ class _RecedeState extends State<_Recede> {
 
   void _syncSnapshot(AnimationStatus status) {
     // CanvasKit renders on the UI thread: no gain there (see SnapshotWidget).
-    _snapshot.allowSnapshotting = !kIsWeb && _fluid && status.isAnimating && (widget.route?.allowSnapshotting ?? true);
+    _snapshot.allowSnapshotting = !kIsWeb && _fluid && ImageFilter.isShaderFilterSupported && status.isAnimating && (widget.route?.allowSnapshotting ?? true);
   }
 
   CurvedAnimation _curve() => CurvedAnimation(

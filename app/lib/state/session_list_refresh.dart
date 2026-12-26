@@ -37,8 +37,14 @@ final sessionListRefreshProvider = Provider.autoDispose.family<void, SessionArch
   void sync() {
     timer?.cancel();
     if (!listening || WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
-    refresh();
-    if (poll) timer = Timer.periodic(const Duration(seconds: 8), (_) => refresh());
+    // Show the cached list immediately; let a drawer that stays open settle
+    // before asking the host, so opening the drawer never stalls a frame on a
+    // remote round trip.
+    timer = Timer(const Duration(seconds: 2), () {
+      if (!listening) return;
+      refresh();
+      if (poll) timer = Timer.periodic(const Duration(seconds: 8), (_) => refresh());
+    });
   }
 
   final lifecycle = AppLifecycleListener(onStateChange: (_) => sync());

@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -99,6 +100,16 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
   /// never leaves.
   final _layers = GlobalKey(debugLabel: 'app layers');
 
+  /// HarmonyOS: the compositor only draws when Dart asks for a frame. A static
+  /// page would otherwise leave the display with no frame cadence at all, so
+  /// every touch-free wait shows up as one long interval and the next frame
+  /// starts from a cold GPU/CPU state. This ambient ticker keeps the vsync
+  /// pipeline running at the display's own cadence without changing what is
+  /// painted; it is marked passive so [RefreshRateService] does not ask the
+  /// system for a faster refresh rate on its account.
+  Ticker? _ambientFrames;
+  PassiveMotionHandle? _ambientPassive;
+
   @override
   void initState() {
     super.initState();
@@ -116,11 +127,17 @@ class _DshAppState extends ConsumerState<DshApp> with WidgetsBindingObserver {
     // switch as an in-app setting; the app answers frames to run at the fastest rate
     // while it is actually drawing (see RefreshRateService).
     RefreshRateService.instance.start();
+    if (Platform.operatingSystem == 'ohos') {
+      _ambientPassive = PassiveMotionHandle()..setActive(true);
+      _ambientFrames = Ticker((_) {})..start();
+    }
     WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
+    _ambientFrames?.dispose();
+    _ambientPassive?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

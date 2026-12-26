@@ -72,12 +72,15 @@ class SSHAlgorithms {
       SSHHostkeyType.ecdsa384,
       SSHHostkeyType.ecdsa256,
     ],
+    // AES-CTR + HMAC-SHA2-256-EtM uses pointycastle's table-based AES block
+    // engine; the pure-Dart AES-GCM GHASH path is ~50x slower on device and
+    // stalls the UI isolate for multi-second remote session snapshots.
     this.cipher = const [
+      SSHCipherType.aes128ctr,
+      SSHCipherType.aes256ctr,
+      SSHCipherType.chacha20poly1305,
       SSHCipherType.aes256gcm,
       SSHCipherType.aes128gcm,
-      SSHCipherType.chacha20poly1305,
-      SSHCipherType.aes256ctr,
-      SSHCipherType.aes128ctr,
     ],
     this.mac = const [
       // Encrypt-then-MAC is preferred over the encrypt-and-MAC variants.

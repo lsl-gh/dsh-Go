@@ -59,6 +59,10 @@ class _InAppSheet extends InheritedWidget {
 ///
 /// 从底部升起时快出、长尾减速([AppMotion.sheetRise],像有一点阻尼,
 /// 不回弹);下拉跟手,松手按位置 / 速度决定收起或弹回。
+/// Number of app sheets currently pushed on a navigator. Pages underneath
+/// read this to freeze their layer tree into a snapshot while covered.
+final ValueNotifier<int> appSheetOpenCount = ValueNotifier<int>(0);
+
 Future<T?> showAppSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
@@ -107,7 +111,11 @@ Future<T?> showAppSheet<T>(
       builder: (context) => scoped(Builder(builder: builder)),
     );
     onRouteChanged?.call(route, null);
-    return navigator.push(route).whenComplete(() => onRouteChanged?.call(route, null));
+    appSheetOpenCount.value += 1;
+    return navigator.push(route).whenComplete(() {
+      appSheetOpenCount.value -= 1;
+      onRouteChanged?.call(route, null);
+    });
   }
   final navigator = Navigator.of(context);
   final route = _AppSheetRoute<T>(
@@ -158,7 +166,11 @@ Future<T?> showAppSheet<T>(
   );
   // Capture the exact route before push makes the owning page non-current.
   onRouteChanged?.call(route, null);
-  return navigator.push(route).whenComplete(() => onRouteChanged?.call(route, null));
+  appSheetOpenCount.value += 1;
+  return navigator.push(route).whenComplete(() {
+    appSheetOpenCount.value -= 1;
+    onRouteChanged?.call(route, null);
+  });
 }
 
 /// Only an opted-in owner observes this sheet, including a later route above

@@ -881,6 +881,12 @@ class SSHTransport {
   Future<void> _processPackets() async {
     printDebug?.call('SSHTransport._processPackets');
 
+    // A large burst (session snapshot, file transfer) arrives as many 32 KB
+    // packets. Awaiting packet handlers only drains microtasks, so a long loop
+    // starves the Flutter event loop and drops every frame until the burst is
+    // consumed. Yield to the event loop after a bounded amount of data so
+    // frames keep rendering while the tunnel catches up.
+    var yieldedBytes = 0;
     while (_buffer.isNotEmpty && !isClosed) {
       final payload = _consumePacket();
       if (payload == null) {
@@ -897,6 +903,13 @@ class SSHTransport {
 
       final message = _remoteCompression?.process(payload) ?? payload;
       await _handleMessage(message);
+
+      yieldedBytes += payload.length;
+      if (yieldedBytes >= 64 * 1024) {
+        yieldedBytes = 0;
+        await Future<void>.delayed(Duration.zero);
+        if (isClosed) break;
+      }
 
       if (_resetRemotePacketSN) {
         _resetRemotePacketSN = false;

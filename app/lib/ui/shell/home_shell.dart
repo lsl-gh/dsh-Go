@@ -25,6 +25,7 @@ import '../../state/agent_backend_state.dart';
 import '../../state/sessions_state.dart' show currentSessionProvider;
 import '../bots/bot_alerts.dart';
 import '../common/fluid_bits.dart' show FluidFadeIn;
+import '../common/app_sheet.dart';
 import '../chat/agent_chat_screen.dart';
 import '../chat/chat_screen.dart';
 import '../chat/composer_toast.dart' show composerToastGap;
@@ -115,14 +116,46 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
   /// The pulled-over drawer's identity bar height: its notices stand above it.
   final _identityBar = ValueNotifier<double>(0);
 
+  /// Freezes the shell into one texture while an app sheet is on top: the
+  /// sheet's glass blurs that texture instead of re-rasterizing every glass
+  /// layer of the covered page on every frame.
+  final _coveredSnapshot = SnapshotController();
+  bool _sheetOpen = false;
+  bool _frozenForSheet = false;
+
+  void _syncCoveredSnapshot() {
+    if (appSheetOpenCount.value > 0) {
+      _sheetOpen = true;
+      _frozenForSheet = true;
+    } else if (_sheetOpen) {
+      _sheetOpen = false;
+      // A sheet can close while the drawer that opened it is still open. The
+      // drawer still covers the page, so keep the frozen texture; switching
+      // back to the live tree here would repaint every glass layer at once.
+      final coveredAtRest =
+          (_drawer.value >= 1 && !_drawer.isAnimating) || (_quickPanel.value >= 1 && !_quickPanel.isAnimating);
+      if (!coveredAtRest) _frozenForSheet = false;
+    }
+    if (_frozenForSheet && !_sheetOpen &&
+        (_drawer.isAnimating || _quickPanel.isAnimating || (_drawer.value == 0 && _quickPanel.value == 0))) {
+      _frozenForSheet = false;
+    }
+    final want = !kIsWeb && _frozenForSheet;
+    if (want != _coveredSnapshot.allowSnapshotting) _coveredSnapshot.allowSnapshotting = want;
+  }
+
   /// 「宠物设置」 from the floating pet's menu (every tap, not deduplicated).
   StreamSubscription<void>? _petSettings;
 
   @override
   void initState() {
     super.initState();
+    appSheetOpenCount.addListener(_syncCoveredSnapshot);
+    _syncCoveredSnapshot();
     _drawer.addListener(() => _drawerOpen.value = _drawer.value > 0);
+    _drawer.addListener(_syncCoveredSnapshot);
     _quickPanel.addListener(() => _quickPanelOpen.value = _quickPanel.value > 0);
+    _quickPanel.addListener(_syncCoveredSnapshot);
     _petSettings = ref.read(petOverlayChannelProvider).settingsRequests.listen((_) {
       if (mounted) unawaited(PetSettingsPage.open(context));
     });
@@ -131,6 +164,10 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
   @override
   void dispose() {
     unawaited(_petSettings?.cancel());
+    appSheetOpenCount.removeListener(_syncCoveredSnapshot);
+    _drawer.removeListener(_syncCoveredSnapshot);
+    _quickPanel.removeListener(_syncCoveredSnapshot);
+    _coveredSnapshot.dispose();
     _drawer.dispose();
     _quickPanel.dispose();
     _drawerOpen.dispose();
@@ -425,8 +462,12 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
         if (mounted) _quickPanel.value = 0;
       });
     }
-    return SafeModeNoticeListener(
-      child: PhoneStopWatcher(
+    return SnapshotWidget(
+      controller: _coveredSnapshot,
+      mode: SnapshotMode.permissive,
+      autoresize: true,
+      child: SafeModeNoticeListener(
+        child: PhoneStopWatcher(
         child: ListenableBuilder(
           listenable: _openSignals,
           builder: (context, child) => PopScope(
@@ -555,6 +596,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with TickerProviderStateM
             ),
           ),
         ),
+      ),
       ),
     );
   }

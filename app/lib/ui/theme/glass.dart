@@ -423,8 +423,11 @@ class _GlassShadowPainter extends CustomPainter {
     for (final s in shadows) {
       extent = math.max(extent, s.blurRadius * 2 + s.spreadRadius.abs() + s.offset.distance);
     }
-    final desktopSkia = GlassSurface._useDesktopSkiaFilter;
-    final outside = desktopSkia
+    // Skia (mobile OHOS/Android as well as desktop) rasterizes a masked path
+    // blur on the CPU; an RRect lets its GPU analytical nine-patch shadow
+    // shader handle the same blur. The shape is visually indistinguishable.
+    final skiaRRect = !ui.ImageFilter.isShaderFilterSupported;
+    final outside = skiaRRect
         ? _cachedShadowClipPath(shape, rect, extent, textDirection)
         : (Path()
             ..fillType = PathFillType.evenOdd
@@ -435,7 +438,7 @@ class _GlassShadowPainter extends CustomPainter {
     for (final s in shadows) {
       final shadowRect = rect.shift(s.offset).inflate(s.spreadRadius);
       final paint = s.toPaint();
-      final rrect = desktopSkia ? _shadowRRectFor(shape, shadowRect, textDirection) : null;
+      final rrect = skiaRRect ? _shadowRRectFor(shape, shadowRect, textDirection) : null;
       if (rrect != null) {
         canvas.drawRRect(rrect, paint);
       } else {
@@ -568,7 +571,7 @@ class _SlidingGlassState extends State<SlidingGlass> with SingleTickerProviderSt
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _settled,
     builder: (context, child) =>
-        GlassSurface(tier: widget.tier, borderRadius: widget.borderRadius, settled: _settled.value, child: child),
+        GlassSurface(tier: widget.tier, borderRadius: widget.borderRadius, settled: _settled.value, child: RepaintBoundary(child: child)),
     child: widget.child,
   );
 }

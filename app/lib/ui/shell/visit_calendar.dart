@@ -539,7 +539,7 @@ class _BubbleState extends State<_Bubble> with SingleTickerProviderStateMixin {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: lit ? _tap : null,
-        child: AnimatedBuilder(animation: animation, builder: draw),
+        child: RepaintBoundary(child: AnimatedBuilder(animation: animation, builder: draw)),
       ),
     );
   }

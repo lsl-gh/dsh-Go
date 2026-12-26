@@ -632,7 +632,11 @@ class SessionsController extends AsyncNotifier<List<SessionSummary>> {
     try {
       final sessions = await _load(r, conn.client, seq, identity, view: view);
       if (r.mounted && seq == _loadSeq) {
-        state = AsyncData(sessions);
+        // A silent poll that brings back the same list must not re-emit:
+        // re-emitting rebuilds the drawer rows and re-rasterizes them for
+        // nothing, which is expensive on a phone while the drawer is open.
+        final unchanged = silent && state.hasValue && !state.isLoading && _sameSessions(state.value!, sessions);
+        if (!unchanged) state = AsyncData(sessions);
         if (activity != null) cache.finishRefresh(ReadListKind.sessions, activity);
         if (view != SessionArchiveFilter.archived) _appliedRefreshSeq = seq;
       }
@@ -1083,3 +1087,43 @@ class CurrentSessionController extends Notifier<String?> {
 }
 
 final currentSessionProvider = NotifierProvider<CurrentSessionController, String?>(CurrentSessionController.new);
+
+bool _sameJsonValue(Object? a, Object? b) {
+  if (identical(a, b)) return true;
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final key in a.keys) {
+      if (!b.containsKey(key) || !_sameJsonValue(a[key], b[key])) return false;
+    }
+    return true;
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!_sameJsonValue(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  return a == b;
+}
+
+bool _sameSessions(List<SessionSummary> a, List<SessionSummary> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    final x = a[i];
+    final y = b[i];
+    if (x.sessionId != y.sessionId ||
+        x.updatedAt != y.updatedAt ||
+        x.running != y.running ||
+        x.blank != y.blank ||
+        x.agentAvailable != y.agentAvailable ||
+        x.cwd != y.cwd ||
+        x.parentSessionId != y.parentSessionId ||
+        x.origin != y.origin ||
+        x.projectionsKind != y.projectionsKind ||
+        !_sameJsonValue(x.raw, y.raw)) {
+      return false;
+    }
+  }
+  return true;
+}
