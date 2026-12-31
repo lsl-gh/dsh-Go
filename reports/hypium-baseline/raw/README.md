@@ -1,0 +1,19 @@
+# reports/hypium-baseline/raw 说明
+
+> 2026-12-31 注：测量完成后 `raw/*/hypium-collect/` 下的 `.sys`/`.sys.db` 原始 trace（约 35 GB）已清理，仅保留 `context-*.json`、`stability.json`、`trace-sizes.txt` 等元数据（原始 trace 本地压缩归档，不入库）；逐帧结果见各分组 `frames/`。
+
+- 目录约定：`<group>/{screenshots,layouts,frames,hypium-collect,logs}`，group ∈ shell/session/settings/features（见 protocol.md §4）；other 分组并入 features（`raw/features/checklist-features.csv` 含 features 79 行 + other 88 行，无独立 `raw/other/` 目录，other 证据以 `other-*` 前缀命名）；`frames/` 为强制逐帧数据目录（`.frames.json` + `.frames.jsonl`）。
+- 当前基线（2026-12-30 补测 B r6 口径）：checklist 444 行 = 已测 328 / 失败 2 / 不可用 114 / 未测 0（shell 68=46/0/22/0、session 78=65/2/11/0、settings 131=86/0/45/0、features 79=58/0/21/0、other 88=73/0/15/0）；各分组清单为 `raw/<group>/checklist-<group>.csv` 与 `checklist-<group>.md`（features 分组同时含 other 88 行）。
+- shell 分组：`raw/shell/checklist-shell.csv` 与 `checklist-shell.md`（68 行）；`screenshots/` 116 张、`layouts/` 119 份（68 行证据 + 补充动作/流程级证据）；`frames/` 113 对（68 行主帧/占位 + 45 条补充/流程级，含初始链路 37/38、fix1-* 22 条、r2 19 条）+ `shell-summary.json`（48 行）+ `fix1-summary.json`（24 行）；`hypium-collect/` 为 s02~s05 批次 + fix1 样例 + 37/38 样例 + archive-shell-a1（A2 重测）+ archive-s07/s08/s09（r2）；`logs/` 为 s02~s05 日志 + fix1 日志 + 既有日志摘录。
+- 模型/思考语义证据以 `screenshots/10-model-capsule-initial.jpg`、`11-model-capsule-1214.jpg`、`12-model-capsule-restored.jpg`、`14-effort-low-capsule.jpg`、`15-effort-restored-capsule.jpg` 及对应 `layouts/*.json` 为准；`02-model-focus.jpg`/`model-focus.json` 是「切换主机」sheet，`05-model-switched-1214.jpg`/`model-switched-1214.json` 是模型列表 sheet（非胶囊语义）。
+- 截图均为 .jpg（Hypium 只产出 JPEG）；layout 为 JSON-lines；逐帧脚本见 `reports/hypium-baseline/tools/frame-metrics.mjs`（protocol.md §8）。
+- 大 trace：`.sys` 一般不复制进仓库（补测 B 的 r5/r5b/r5c 归档例外，`raw/settings/hypium-collect/archive-r5*`、`archive-r5b*`、`archive-r5c*` 与 `raw/features/hypium-collect/archive-r5c-buttons/` 内随附 .sys 原文件）；`.sys.db` 归档（复核以 frames JSON 的 `source.db_path` 指向的归档库为准，`output/<id>/` 会被后续批次覆盖）：
+  - session：`raw/session/hypium-collect/archive-session-{a1,b1,c1,d1,fix1}/`（b1/c1/d1/fix1 按批次分子目录，`trace-sizes.txt` 含 sha256）；
+  - shell：`raw/shell/hypium-collect/archive-shell-a1/`（A2 重测）与 `archive-s07-20261230-1803/`、`archive-s08-20261230-1829/`、`archive-s09-20261230-1842/`（r2），以及 `/home/lsl/.local/share/hypium-mcp/output/archive-s02..s05`、`archive-s07..s09`；
+  - settings：补测 B 批次在 `raw/settings/hypium-collect/archive-s06-20261230-1705/`、`archive-s10-20261230-1930/`、`archive-r5-videob/`、`archive-r5b-videob/`、`archive-r5c-buttons/`、`archive-r5c-pre/`、`archive-r5c-interrupted/`；旧批次在 `/home/lsl/.local/share/hypium-mcp/output/archive-settings-s02-s03-fix1/`、`archive-settings-fix2/`、`archive-settings-fix3/`；
+  - features/other：补测批次在 `raw/features/hypium-collect/archive-s11-20261230-1943/`、`archive-s12-20261230-1953/`、`archive-s13-20261230-2011/`、`archive-other-r4-s01/`~`s04/`、`archive-other-r4-s07/`、`archive-other-r4-other-r4-s05/`、`archive-other-r4-other-r4-s06/`、`archive-r5c-buttons/`；旧批次在 `/home/lsl/.local/share/hypium-mcp/output/archive-features-s01/`、`archive-other-s01..s04/`、`archive-other-fix1/`；
+  - 初始/fix1 流程样例副本在 `raw/shell/hypium-collect/fix1-20261227-181519/`，日志在 `raw/shell/logs/fix1-20261227-181519.log`。
+- 各测量节点把自己的产物写入 `raw/<group>/` 对应子目录，并提交 `checklist-<group>.csv` 与 `checklist-<group>.md`（模板见 protocol.md §6 与 `raw/checklist-template.csv`；features 分组的 `checklist-features.csv/.md` 同时包含 other 88 行）。
+- 范围：只测 DSH Go 原生应用与内置/官方插件页面；第三方插件页面排除（不建 checklist 行、不采集逐帧）。
+- 官方内嵌 WebView 页面（features/catalog/24 web、settings/remote/17 RemoteWebPage、shell/mode/02、settings/page/31 网页版按钮、session/chat/57 DshAppPage 小应用全屏）保留在清单中并标注「内嵌 WebView（非原生内容）」：只测原生壳层入口/打开关闭动画帧指标，不测网页内部渲染（与 protocol 顶部范围边界一致）。
+- checklist 模板列与 protocol.md §6 表头完全一致（18 列，含 action_id 与 frame_trace）；可达但无动画/禁用/无响应条目须在采集窗口内采集 trace 记 frames=0+依据，平台不可达条目不采集 trace、记 frames=0+依据（截图/layout/源码原文）。

@@ -1,0 +1,4 @@
+编号,页面/控件,分组,入口步骤,screenshot,layout,操作记录（动作+坐标+时间）,action_id,frame_trace,frames,build_p50_ms,raster_p50_ms,interval_p50_ms,jank_pct,frames_file,结果,状态,备注
+shell/drawer/01,抽屉,shell,☰,shell-drawer-01.jpg,shell-drawer-01.json,"click(72,92) 17:45:22",37,采集动作 37（37.sys.db 复算）,145,1.07,21.41,21.49,100.00,raw/shell/frames/shell-drawer-01.frames.json,抽屉打开（筛选=全部）,已测,证据命名按 §4；逐帧来自 37.sys.db
+settings/page/08,手机操控,settings,设置→能力→手机操控,—,—,—,—,不采集（平台不可达：androidOnly）,0,,,,,raw/settings/frames/settings-page-08.frames.json,鸿蒙不显示该行,不可用,androidOnly；平台不可达不采集 trace，记 frames=0+依据（截图/layout/源码原文）
+features/catalog/20,DS Bot,features,全部功能→社区与分享→DS Bot,—,—,—,—,待测量节点补（须在采集窗口内产生 trace）,待采集,,,,,raw/features/frames/features-catalog-20.frames.json,待测量节点补,未测,需先确认模型；逐帧必采（protocol §8）
